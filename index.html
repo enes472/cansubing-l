@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>24 Kasım Öğretmenler Günün Kutlu Olsun - Cansu Bingöl</title>
+    <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Cinzel:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            background-color: #000000;
+            overflow: hidden;
+            width: 100%;
+            height: 100dvh;
+            font-family: 'Cinzel', serif;
+            cursor: pointer;
+            touch-action: manipulation;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 2s ease-in-out;
+            will-change: opacity;
+        }
+        canvas.visible {
+            opacity: 1;
+        }
+
+        /* Açılış Siyah Ekran Sahnesi */
+        .intro-screen {
+            position: fixed;
+            inset: 0;
+            background-color: #000000;
+            z-index: 10;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 24px;
+            text-align: center;
+            transition: opacity 1.8s ease-in-out;
+            pointer-events: none;
+        }
+        .intro-screen.fade-out {
+            opacity: 0;
+        }
+        .intro-message {
+            position: absolute;
+            max-width: 92%;
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(2.2rem, 6vw, 4.4rem);
+            color: #ffffff;
+            text-shadow: 0 0 14px rgba(0, 136, 255, 0.85);
+            opacity: 0;
+            transform: scale(0.95) translateY(8px);
+            transition: opacity 0.85s ease-in-out, transform 0.85s ease-in-out;
+            will-change: opacity, transform;
+        }
+        .intro-message.active {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+        .intro-message.countdown {
+            font-family: 'Cinzel', serif;
+            font-weight: 600;
+            font-size: clamp(3.2rem, 10vw, 6.2rem);
+            letter-spacing: 5px;
+            color: #d9eeff;
+        }
+
+        /* Gül Altı Yazı Katmanı */
+        .text-overlay {
+            position: absolute;
+            bottom: max(4%, env(safe-area-inset-bottom));
+            width: 100%;
+            padding: 0 16px;
+            text-align: center;
+            z-index: 2;
+            pointer-events: none;
+            user-select: none;
+            opacity: 0;
+            transform: translateY(16px);
+            transition: opacity 1.8s ease-out, transform 1.8s ease-out;
+            will-change: opacity, transform;
+        }
+        .text-overlay.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        .date-text {
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(1.45rem, 3.2vw, 2.3rem);
+            color: #e6f2ff;
+            text-shadow: 0 0 12px rgba(0, 136, 255, 0.8);
+            margin-bottom: -8px;
+        }
+        .main-title {
+            font-family: 'Alex Brush', cursive;
+            font-size: clamp(2.2rem, 5.8vw, 4.3rem);
+            color: #ffffff;
+            text-shadow: 0 0 14px rgba(77, 166, 255, 0.9), 0 0 30px rgba(0, 102, 255, 0.6);
+            letter-spacing: 1px;
+            line-height: 1.15;
+        }
+        .sub-title {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            font-size: clamp(0.75rem, 1.5vw, 1.15rem);
+            font-weight: 600;
+            color: #e6f2ff;
+            letter-spacing: 2px;
+            margin-top: 6px;
+            text-shadow: 0 0 10px rgba(0, 136, 255, 0.8);
+            flex-wrap: wrap;
+        }
+        .line {
+            width: clamp(18px, 4vw, 55px);
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #66b3ff, transparent);
+            flex-shrink: 0;
+        }
+        .heart {
+            color: #ff3366;
+            text-shadow: 0 0 12px rgba(255, 51, 102, 0.9);
+            font-family: sans-serif;
+            letter-spacing: 0;
+            display: inline-block;
+            animation: heartbeat 1.6s infinite ease-in-out;
+        }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            25% { transform: scale(1.2); }
+            50% { transform: scale(0.96); }
+            75% { transform: scale(1.14); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="intro-screen" id="introScreen">
+        <div class="intro-message" id="introText"></div>
+    </div>
+
+    <canvas id="roseCanvas"></canvas>
+
+    <div class="text-overlay" id="textOverlay">
+        <div class="date-text">24 Kasım</div>
+        <div class="main-title">Öğretmenler Günün Kutlu Olsun</div>
+        <div class="sub-title">
+            <span class="line"></span>
+            <span>Dünyanın En Güzel Öğretmeni Cansu Bingöl <span class="heart">❤️</span></span>
+            <span class="line"></span>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('roseCanvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        const introScreen = document.getElementById('introScreen');
+        const introText = document.getElementById('introText');
+        const textOverlay = document.getElementById('textOverlay');
+
+        let width, height, dpr;
+        let isMobile = false;
+        let particles = [];
+        let stars = [];
+        let fireflies = [];
+        let shootingStars = [];
+        let clickSparks = [];
+        let time = 0;
+        let roseStarted = false;
+        let introProgress = 0;
+        let lastSortedRotY = null;
+
+        let targetMouseX = 0;
+        let targetMouseY = 0;
+        let currentMouseX = 0;
+        let currentMouseY = 0;
+
+        function playIntroSequence() {
+            const steps = [
+                { text: "İyi ki öğretmenim oldunuz...", duration: 2500, isCountdown: false },
+                { text: "İyi ki tanımışım sizi...", duration: 2500, isCountdown: false },
+                { text: "3", duration: 900, isCountdown: true },
+                { text: "2", duration: 900, isCountdown: true },
+                { text: "1...", duration: 1050, isCountdown: true },
+                { text: "Umarım hediyemi beğenmişsinizdir...", duration: 2300, isCountdown: false, startRose: true }
+            ];
+
+            let currentStep = 0;
+
+            function showNextStep() {
+                if (currentStep >= steps.length) {
+                    introText.classList.remove('active');
+                    introScreen.classList.add('fade-out');
+                    setTimeout(() => {
+                        textOverlay.classList.add('visible');
+                        introScreen.style.display = 'none';
+                    }, 1100);
+                    return;
+                }
+
+                const step = steps[currentStep];
+                introText.textContent = step.text;
+                introText.classList.toggle('countdown', step.isCountdown);
+
+                requestAnimationFrame(() => {
+                    introText.classList.add('active');
+                });
+
+                if (step.startRose) {
+                    roseStarted = true;
+                    canvas.classList.add('visible');
+                }
+
+                setTimeout(() => {
+                    introText.classList.remove('active');
+                    setTimeout(() => {
+                        currentStep++;
+                        showNextStep();
+                    }, 600);
+                }, step.duration);
+            }
+
+            setTimeout(showNextStep, 450);
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            isMobile = width < 768 || height > width;
+            dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            initScene();
+        }
+
+        let resizeTimer;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(resize, 120);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            targetMouseX = (e.clientX / width - 0.5) * 2;
+            targetMouseY = (e.clientY / height - 0.5) * 2;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (e.touches.length > 0) {
+                targetMouseX = (e.touches[0].clientX / width - 0.5) * 2;
+                targetMouseY = (e.touches[0].clientY / height - 0.5) * 2;
+            }
+        }, { passive: true });
+
+        function spawnSparks(x, y) {
+            if (!roseStarted) return;
+            const count = isMobile ? 14 : 24;
+            for (let i = 0; i < count; i++) {
+                clickSparks.push(new ClickSpark(x, y));
+            }
+        }
+        window.addEventListener('click', (e) => spawnSparks(e.clientX, e.clientY));
+        window.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                spawnSparks(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        class ClickSpark {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * 4.2 + 1.5;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed - 1;
+                this.alpha = 1;
+                this.decay = Math.random() * 0.022 + 0.016;
+                this.size = Math.random() * 2.3 + 1.2;
+                const colors = ['#66b3ff', '#33ff88', '#ffffff', '#ff4d88'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.04;
+                this.vx *= 0.98;
+                this.alpha -= this.decay;
+            }
+            draw() {
+                if (this.alpha <= 0) return;
+                ctx.globalAlpha = this.alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Star {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 2 + 0.4;
+                this.alpha = Math.random();
+                this.speed = Math.random() * 0.02 + 0.005;
+                const colors = ['#ffffff', '#66b3ff', '#33ff99', '#99ccff', '#c299ff'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+            update() {
+                this.alpha += this.speed;
+                if (this.alpha > 1 || this.alpha < 0.15) this.speed *= -1;
+            }
+            draw() {
+                ctx.globalAlpha = Math.max(0, this.alpha);
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class Firefly {
+            constructor() {
+                this.reset(true);
+            }
+            reset(initial = false) {
+                this.x = width * 0.15 + Math.random() * (width * 0.7);
+                this.y = initial ? Math.random() * height : height + 20;
+                this.size = Math.random() * 2.2 + 1;
+                this.speedY = -(Math.random() * 0.6 + 0.25);
+                this.driftSpeed = Math.random() * 1.4 + 0.5;
+                this.driftOffset = Math.random() * Math.PI * 2;
+                this.alpha = 0;
+                this.maxAlpha = Math.random() * 0.6 + 0.25;
+                this.color = Math.random() > 0.35 ? '#4da6ff' : '#33ff88';
+            }
+            update() {
+                this.y += this.speedY;
+                this.x += Math.sin(time * this.driftSpeed + this.driftOffset) * 0.4;
+
+                if (this.y > height * 0.85) {
+                    this.alpha = Math.min(this.maxAlpha, this.alpha + 0.012);
+                } else if (this.y < height * 0.2) {
+                    this.alpha = Math.max(0, this.alpha - 0.012);
+                } else {
+                    this.alpha = this.maxAlpha * (0.7 + 0.3 * Math.sin(time * 2 + this.driftOffset));
+                }
+
+                if (this.y < -20) this.reset(false);
+            }
+            draw() {
+                const a = Math.max(0, this.alpha);
+                if (a <= 0.01) return;
+                ctx.globalAlpha = a;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size * 1.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        class ShootingStar {
+            constructor() {
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * width * 0.8;
+                this.y = Math.random() * height * 0.35;
+                this.len = Math.random() * 80 + 45;
+                this.speed = Math.random() * 8 + 6.5;
+                this.angle = Math.PI / 5 + (Math.random() * 0.2 - 0.1);
+                this.alpha = 0;
+                this.active = false;
+                this.waitTimer = Math.random() * 260 + 90;
+            }
+            update() {
+                if (!this.active) {
+                    this.waitTimer--;
+                    if (this.waitTimer <= 0) {
+                        this.active = true;
+                        this.alpha = 1;
+                    }
+                    return;
+                }
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                this.alpha -= 0.02;
+
+                if (this.alpha <= 0 || this.x > width || this.y > height) {
+                    this.reset();
+                }
+            }
+            draw() {
+                if (!this.active || this.alpha <= 0) return;
+                ctx.save();
+                ctx.globalAlpha = this.alpha;
+                const tailX = this.x - Math.cos(this.angle) * this.len;
+                const tailY = this.y - Math.sin(this.angle) * this.len;
+
+                const grad = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
+                grad.addColorStop(0, '#ffffff');
+                grad.addColorStop(0.35, '#66b3ff');
+                grad.addColorStop(1, 'rgba(0, 102, 255, 0)');
+
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.stroke();
+                ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, z, color, glowColor, size = 1.4, partType = 'petal') {
+                this.baseX = x;
+                this.baseY = y;
+                this.baseZ = z;
+                this.color = color;
+                this.glowColor = glowColor;
+                this.size = size;
+                this.partType = partType;
+                this.phase = Math.random() * Math.PI * 2;
+                this.cachedZ = z;
+
+                const spread = 500;
+                this.startX = (Math.random() - 0.5) * spread * 2;
+                this.startY = (Math.random() - 0.5) * spread * 2;
+                this.startZ = (Math.random() - 0.5) * spread * 2;
+            }
+
+            getAnimatedCoords(rotY, rotX, easeIntro) {
+                let x = this.startX + (this.baseX - this.startX) * easeIntro;
+                let y = this.startY + (this.baseY - this.startY) * easeIntro;
+                let z = this.startZ + (this.baseZ - this.startZ) * easeIntro;
+
+                if (this.partType === 'petal') {
+                    const bloom = 1 + Math.sin(time * 1.8) * 0.045;
+                    x *= bloom;
+                    z *= bloom;
+                    y += Math.sin(time * 1.8 + this.phase * 0.2) * 1.5;
+                }
+
+                const heightFactor = Math.max(0, (140 - y) / 280);
+                x += Math.sin(time * 1.3) * 14 * Math.pow(heightFactor, 1.5);
+                z += Math.cos(time * 1.1) * 8 * Math.pow(heightFactor, 1.5);
+
+                const cosY = Math.cos(rotY);
+                const sinY = Math.sin(rotY);
+                const x1 = x * cosY - z * sinY;
+                const z1 = z * cosY + x * sinY;
+
+                const cosX = Math.cos(rotX);
+                const sinX = Math.sin(rotX);
+                const y2 = y * cosX - z1 * sinX;
+                const z2 = z1 * cosX + y * sinX;
+
+                this.cachedZ = z2;
+                return { x: x1, y: y2, z: z2 };
+            }
+
+            draw(centerX, centerY, scale, rotY, rotX, easeIntro) {
+                const pos = this.getAnimatedCoords(rotY, rotX, easeIntro);
+                const fov = 450;
+                const perspective = fov / (fov + pos.z);
+
+                const screenX = centerX + pos.x * scale * perspective;
+                const screenY = centerY + pos.y * scale * perspective;
+
+                const wave = Math.sin(time * 3.5 + this.baseY * 0.04 + this.phase);
+                const pulse = 0.72 + 0.28 * wave;
+
+                ctx.globalAlpha = pulse * (pos.z > 40 ? 0.45 : 0.96) * Math.min(1, easeIntro * 1.3);
+                ctx.fillStyle = this.color;
+
+                const dynamicSize = this.size * (1 + Math.max(0, wave) * 0.2);
+                ctx.beginPath();
+                ctx.arc(screenX, screenY, Math.max(0.6, dynamicSize * perspective * scale * 0.85), 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initScene() {
+            particles = [];
+            stars = [];
+            fireflies = [];
+            shootingStars = [];
+            lastSortedRotY = null;
+
+            const starDivisor = isMobile ? 7500 : 5000;
+            const starCount = Math.min(180, Math.floor((width * height) / starDivisor));
+            for (let i = 0; i < starCount; i++) {
+                stars.push(new Star());
+            }
+
+            const fireflyCount = isMobile ? 22 : 42;
+            for (let i = 0; i < fireflyCount; i++) {
+                fireflies.push(new Firefly());
+            }
+
+            const shootingCount = isMobile ? 2 : 3;
+            for (let i = 0; i < shootingCount; i++) {
+                shootingStars.push(new ShootingStar());
+            }
+
+            const densitySkip = isMobile ? 0.48 : 0.35;
+
+            // 1. GÜL YAPRAKLARI
+            const layers = 14;
+            for (let l = 0; l < layers; l++) {
+                const layerRatio = l / layers;
+                const petalsInLayer = l < 4 ? 3 : (l < 9 ? 5 : 6);
+                const baseRadius = 14 + layerRatio * 88;
+                const layerHeight = 75 - layerRatio * 20;
+                const yOffset = -95 + layerRatio * 22;
+
+                for (let p = 0; p < petalsInLayer; p++) {
+                    const petalAngleOffset = (p / petalsInLayer) * Math.PI * 2 + l * 1.1;
+                    const uSteps = isMobile ? 16 : 22;
+                    const vSteps = isMobile ? 14 : 18;
+
+                    for (let u = 0; u <= uSteps; u++) {
+                        const uNorm = u / uSteps;
+                        for (let v = 0; v <= vSteps; v++) {
+                            const vNorm = (v / vSteps) * 2 - 1;
+
+                            const widthProfile = Math.sin(uNorm * Math.PI * 0.85);
+                            const angleSpread = vNorm * (0.55 + layerRatio * 0.25) * widthProfile;
+                            const theta = petalAngleOffset + angleSpread;
+
+                            const curl = Math.pow(uNorm, 2.2) * (15 + layerRatio * 25) * (1 - Math.abs(vNorm) * 0.3);
+                            const r = baseRadius * (0.35 + 0.65 * Math.sin(uNorm * Math.PI * 0.65)) + curl;
+
+                            const x = Math.cos(theta) * r;
+                            const z = Math.sin(theta) * r;
+                            const y = yOffset - uNorm * layerHeight + Math.pow(Math.abs(vNorm), 2) * 12;
+
+                            const isEdge = u === uSteps || Math.abs(vNorm) > 0.88;
+                            if (isEdge || Math.random() > densitySkip) {
+                                const color = isEdge ? '#cce6ff' : (Math.random() > 0.4 ? '#0066ff' : '#002299');
+                                const glow = isEdge ? '#66b3ff' : '#0044ff';
+                                const size = isEdge ? 1.8 : 1.1;
+                                particles.push(new Particle(x, y, z, color, glow, size, 'petal'));
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. ÇANAK YAPRAKLAR
+            for (let s = 0; s < 5; s++) {
+                const angle = (s / 5) * Math.PI * 2 + 0.3;
+                for (let i = 0; i <= 22; i++) {
+                    const t = i / 22;
+                    const spread = (1 - t) * 14;
+                    for (let w = -spread; w <= spread; w += 3.8) {
+                        const isEdge = Math.abs(w) >= spread - 3.8 || i === 22;
+                        const r = 12 + t * 55;
+                        const x = Math.cos(angle) * r - Math.sin(angle) * w;
+                        const z = Math.sin(angle) * r + Math.cos(angle) * w;
+                        const y = -68 + Math.pow(t, 1.6) * 26;
+
+                        const color = isEdge ? '#b3ffcc' : '#00cc44';
+                        particles.push(new Particle(x, y, z, color, '#00ff55', isEdge ? 1.6 : 1.1, 'stem'));
+                    }
+                }
+            }
+
+            // 3. YEŞİL GÖVDE (SAP)
+            const stemPoints = isMobile ? 105 : 140;
+            for (let i = 0; i < stemPoints; i++) {
+                const t = i / stemPoints;
+                const y = -70 + t * 210;
+                const curveX = Math.sin(t * Math.PI) * -8;
+                const radius = 5.5 - t * 1.2;
+
+                const ringDots = 12;
+                for (let j = 0; j < ringDots; j++) {
+                    const theta = (j / ringDots) * Math.PI * 2 + t * 4;
+                    const x = curveX + Math.cos(theta) * radius;
+                    const z = Math.sin(theta) * radius;
+                    const isBright = j % 3 === 0;
+                    particles.push(new Particle(
+                        x, y, z,
+                        isBright ? '#99ffbb' : '#00b33c',
+                        '#00ff44',
+                        isBright ? 1.6 : 1.2,
+                        'stem'
+                    ));
+                }
+            }
+
+            // 4. İKİ ADET BÜYÜK YEŞİL YAPRAK
+            createLeaf(-1, 15, -18, 105, -0.35, densitySkip);
+            createLeaf(1, 35, 15, 95, 0.3, densitySkip);
+        }
+
+        function createLeaf(dir, startY, startZ, length, tiltAngle, densitySkip) {
+            const stepsL = isMobile ? 32 : 42;
+            const stepsW = isMobile ? 14 : 18;
+
+            for (let i = 0; i <= stepsL; i++) {
+                const u = i / stepsL;
+                const serration = Math.sin(u * Math.PI * 12) * 2.2 * Math.sin(u * Math.PI);
+                const maxHalfWidth = Math.sin(Math.pow(u, 0.75) * Math.PI) * 34 + serration;
+
+                for (let j = -stepsW; j <= stepsW; j++) {
+                    const v = j / stepsW;
+                    const w = v * maxHalfWidth;
+
+                    const isMidrib = Math.abs(j) <= 1;
+                    const isEdge = Math.abs(j) >= stepsW - 1;
+                    const isVein = (i % 6 === 0) && (Math.abs(v) < 0.85);
+
+                    if (isMidrib || isEdge || isVein || Math.random() > densitySkip) {
+                        const dist = u * length;
+                        const archY = Math.pow(u, 1.8) * 22 - Math.abs(v) * 4;
+
+                        const rawX = dir * dist;
+                        const rawY = startY + archY + w * 0.35;
+                        const rawZ = startZ + w * 0.85 + Math.sin(u * Math.PI) * 12;
+
+                        const x = rawX * Math.cos(tiltAngle) - (rawY - startY) * Math.sin(tiltAngle);
+                        const y = startY + rawX * Math.sin(tiltAngle) + (rawY - startY) * Math.cos(tiltAngle);
+
+                        const highlight = isEdge || isMidrib;
+                        const color = highlight ? '#ccffdd' : (isVein ? '#33ff77' : '#009933');
+                        const size = highlight ? 1.65 : 1.1;
+
+                        particles.push(new Particle(x, y, rawZ, color, '#00ff55', size, 'stem'));
+                    }
+                }
+            }
+        }
+
+        function drawNebulaBackground(centerX, centerY, scale) {
+            const baseGrad = ctx.createRadialGradient(centerX, centerY, 10, centerX, height * 0.5, Math.max(width, height) * 0.85);
+            baseGrad.addColorStop(0, '#07142e');
+            baseGrad.addColorStop(0.45, '#040a1a');
+            baseGrad.addColorStop(1, '#010206');
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = baseGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            const neb1X = centerX - Math.cos(time * 0.3) * 70;
+            const neb1Y = centerY - 40 + Math.sin(time * 0.25) * 35;
+            const neb1 = ctx.createRadialGradient(neb1X, neb1Y, 10, neb1X, neb1Y, Math.max(width, height) * 0.45);
+            neb1.addColorStop(0, 'rgba(0, 95, 230, 0.22)');
+            neb1.addColorStop(0.5, 'rgba(45, 25, 130, 0.10)');
+            neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = neb1;
+            ctx.fillRect(0, 0, width, height);
+
+            const neb2X = centerX + 65 + Math.sin(time * 0.35) * 55;
+            const neb2Y = centerY + 85 + Math.cos(time * 0.3) * 25;
+            const neb2 = ctx.createRadialGradient(neb2X, neb2Y, 10, neb2X, neb2Y, Math.max(width, height) * 0.4);
+            neb2.addColorStop(0, 'rgba(0, 200, 120, 0.14)');
+            neb2.addColorStop(0.5, 'rgba(0, 110, 180, 0.08)');
+            neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = neb2;
+            ctx.fillRect(0, 0, width, height);
+
+            const pulseAura = 1 + Math.sin(time * 1.8) * 0.08;
+            const auraGrad = ctx.createRadialGradient(
+                centerX, centerY - 55 * scale, 5,
+                centerX, centerY - 55 * scale, 185 * scale * pulseAura
+            );
+            auraGrad.addColorStop(0, 'rgba(30, 144, 255, 0.28)');
+            auraGrad.addColorStop(0.5, 'rgba(0, 70, 200, 0.10)');
+            auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = auraGrad;
+            ctx.fillRect(0, 0, width, height);
+        }
+
+        function drawFloorReflection(centerX, floorY, scale) {
+            ctx.globalAlpha = 1;
+            const gradBlue = ctx.createRadialGradient(centerX, floorY, 5, centerX, floorY, 220 * scale);
+            gradBlue.addColorStop(0, 'rgba(0, 136, 255, 0.32)');
+            gradBlue.addColorStop(0.5, 'rgba(0, 51, 153, 0.12)');
+            gradBlue.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradBlue;
+            ctx.fillRect(0, floorY - 25, width, 65);
+
+            const gradGreen = ctx.createRadialGradient(centerX - 55 * scale, floorY, 2, centerX - 55 * scale, floorY, 95 * scale);
+            gradGreen.addColorStop(0, 'rgba(0, 255, 119, 0.25)');
+            gradGreen.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradGreen;
+            ctx.fillRect(0, floorY - 20, width, 55);
+        }
+
+        function animate() {
+            time += 0.016;
+
+            if (roseStarted && introProgress < 1) {
+                introProgress = Math.min(1, introProgress + 0.009);
+            }
+            const easeIntro = 1 - Math.pow(1 - introProgress, 3);
+
+            currentMouseX += (targetMouseX - currentMouseX) * 0.06;
+            currentMouseY += (targetMouseY - currentMouseY) * 0.06;
+
+            // Dikey telefon ekranlarında alttaki yazıyla çakışmaması için daha dengeli ölçek ve konum
+            const baseDimension = height > width ? Math.min(width * 1.15, height * 0.78) : Math.min(width, height);
+            const scale = baseDimension / 540;
+            const centerX = width / 2;
+            const floatY = Math.sin(time * 1.4) * 7 * scale;
+            const centerY = (height > width ? height * 0.39 : height * 0.42) + floatY;
+
+            drawNebulaBackground(centerX, centerY, scale);
+
+            for (let i = 0; i < stars.length; i++) {
+                stars[i].update();
+                stars[i].draw();
+            }
+
+            for (let i = 0; i < shootingStars.length; i++) {
+                shootingStars[i].update();
+                shootingStars[i].draw();
+            }
+
+            drawFloorReflection(centerX, height * 0.94, scale);
+
+            const rotY = Math.sin(time * 0.85) * 0.36 + currentMouseX * 0.5;
+            const rotX = Math.cos(time * 0.65) * 0.08 + currentMouseY * 0.22;
+
+            // Derinlik sırasını yalnızca açı yeterince değiştiğinde güncelle (FPS dostu)
+            if (lastSortedRotY === null || Math.abs(rotY - lastSortedRotY) > 0.03) {
+                const cosY = Math.cos(rotY);
+                const sinY = Math.sin(rotY);
+                for (let i = 0; i < particles.length; i++) {
+                    particles[i].cachedZ = particles[i].baseZ * cosY + particles[i].baseX * sinY;
+                }
+                particles.sort((a, b) => b.cachedZ - a.cachedZ);
+                lastSortedRotY = rotY;
+            }
+
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].draw(centerX, centerY, scale, rotY, rotX, easeIntro);
+            }
+
+            for (let i = 0; i < fireflies.length; i++) {
+                fireflies[i].update();
+                fireflies[i].draw();
+            }
+
+            for (let i = clickSparks.length - 1; i >= 0; i--) {
+                clickSparks[i].update();
+                clickSparks[i].draw();
+                if (clickSparks[i].alpha <= 0) {
+                    clickSparks.splice(i, 1);
+                }
+            }
+
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(animate);
+        }
+
+        resize();
+        animate();
+        playIntroSequence();
+    </script>
+</body>
+</html>
